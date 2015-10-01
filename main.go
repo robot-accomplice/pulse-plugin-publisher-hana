@@ -4,7 +4,7 @@ import (
     "os"
 
     "github.com/intelsdi-x/pulse/control/plugin"
-    "github.com/intelsdi-x/pulse/plugin/publisher/pulse-publisher-hana/hana"
+    "github.com/intelsdi-x/pulse-publisher-hana/hana"
 )
 
 func main() {

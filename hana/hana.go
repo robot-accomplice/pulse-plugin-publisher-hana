@@ -60,7 +60,7 @@ func (s *HANAPublisher) Publish(contentType string, content []byte, config map[s
 	database := config["database"].(ctypes.ConfigValueStr).Value
 	port := config["port"].(ctypes.ConfigValueStr).Value
 	tableName := config["table name"].(ctypes.ConfigValueStr).Value
-	tableColumns := "(time_posted VARCHAR(200), key_column VARCHAR(200), value_column VARCHAR(200))"
+	tableColumns := "(timestamp VARCHAR(200), source VARCHAR(200), key VARCHAR(200), value VARCHAR(200))"
 	db, err := sql.Open( driver.DriverName, "hdb://"+username+":"+password+"@"+host+":"+port+"/"+database)
 	defer db.Close()
 	if err != nil {
@@ -107,20 +107,19 @@ func (s *HANAPublisher) Publish(contentType string, content []byte, config map[s
 	}
 
 	// Put the values into the database with the current time
-	tableValues := "VALUES( ?, ?, ? )"
+	tableValues := "VALUES( ?, ?, ?, ? )"
 	insert, err := db.Prepare("INSERT INTO " + database + "." + tableName + " " + tableValues)
 	if err != nil {
 		logger.Printf("Error: %v", err)
 		logger.Printf( "tablename: " + database + "." + tableName + ", tableValues: " + tableValues )
 		return err
 	}
-	nowTime := time.Now()
 	var key, value string
 	for _, m := range metrics {
 		key = sliceToString(m.Namespace())
 		value, err = interfaceToString(m.Data())
 		if err == nil {
-			_, err := insert.Exec(nowTime, key, value)
+			_, err := insert.Exec(m.Timestamp(), m.Source(), key, value)
 			if err != nil {
 				panic(err)
 				logger.Printf("Error: %v", err)
@@ -141,6 +140,14 @@ func (f *HANAPublisher) GetConfigPolicy() cpolicy.ConfigPolicy {
 	cp := cpolicy.New()
 	config := cpolicy.NewPolicyNode()
 
+	host, err :=cpolicy.NewStringRule("host", true, "root")
+	handleErr(err)
+	host.Description = "Server hosting HANA"
+	
+	port, err :=cpolicy.NewStringRule("port", true, "root")
+	handleErr(err)
+	port.Description = "Communication port for connecting to HANA DB"
+
 	username, err := cpolicy.NewStringRule("username", true, "root")
 	handleErr(err)
 	username.Description = "Username to login to the HANA server"
@@ -157,6 +164,8 @@ func (f *HANAPublisher) GetConfigPolicy() cpolicy.ConfigPolicy {
 	handleErr(err)
 	tableName.Description = "The HANA table within the database where information will be stored"
 
+	config.Add(host)
+	config.Add(port)
 	config.Add(username)
 	config.Add(password)
 	config.Add(database)
