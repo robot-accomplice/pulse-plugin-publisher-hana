@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 	"reflect"
 
 	log "github.com/Sirupsen/logrus"
