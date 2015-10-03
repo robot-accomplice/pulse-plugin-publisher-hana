@@ -135,7 +135,7 @@ func Meta() *plugin.PluginMeta {
 	return plugin.NewPluginMeta(name, version, pluginType, []string{plugin.PulseGOBContentType}, []string{plugin.PulseGOBContentType})
 }
 
-func (f *HANAPublisher) GetConfigPolicy() cpolicy.ConfigPolicy {
+func (f *HANAPublisher) GetConfigPolicy() (*cpolicy.ConfigPolicy, error) {
 	cp := cpolicy.New()
 	config := cpolicy.NewPolicyNode()
 
@@ -171,7 +171,7 @@ func (f *HANAPublisher) GetConfigPolicy() cpolicy.ConfigPolicy {
 	config.Add(tableName)
 
 	cp.Add([]string{""}, config)
-	return *cp
+	return cp, err
 }
 
 func handleErr(e error) {
