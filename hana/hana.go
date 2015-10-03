@@ -23,6 +23,7 @@ const (
 	name       = "hana"
 	version    = 1
 	pluginType = plugin.PublisherPluginType
+	tableColumns = "(timestamp VARCHAR(200), source VARCHAR(200), map_key VARCHAR(200), map_val VARCHAR(200))"
 )
 
 type HANAPublisher struct {
@@ -59,7 +60,6 @@ func (s *HANAPublisher) Publish(contentType string, content []byte, config map[s
 	database := config["database"].(ctypes.ConfigValueStr).Value
 	port := config["port"].(ctypes.ConfigValueStr).Value
 	tableName := config["table name"].(ctypes.ConfigValueStr).Value
-	tableColumns := "(timestamp VARCHAR(200), source VARCHAR(200), key VARCHAR(200), value VARCHAR(200))"
 	db, err := sql.Open( driver.DriverName, "hdb://"+username+":"+password+"@"+host+":"+port+"/"+database)
 	defer db.Close()
 	if err != nil {
@@ -90,13 +90,14 @@ func (s *HANAPublisher) Publish(contentType string, content []byte, config map[s
 		" END IF;\n" +
 	  "END;"
 	
-	_, err = db.Exec( createTableStr )
-	
 	if err != nil {
 		logger.Printf("Error while creating procedure: %v", err)
 		logger.Printf( "Query: %v", createTableStr )
 	}
 
+	logger.Printf("Creating table \"" + tableName + "\"if it does not exist" )
+	_, err = db.Exec( createTableStr )
+	
 	_, err = db.Exec( "CALL ifexists" )
 
 	if err != nil {
@@ -105,6 +106,9 @@ func (s *HANAPublisher) Publish(contentType string, content []byte, config map[s
 		return err
 	}
 
+	logger.Printf("Inserting values" )
+	_, err = db.Exec( createTableStr )
+	
 	// Put the values into the database with the current time
 	tableValues := "VALUES( ?, ?, ?, ? )"
 	insert, err := db.Prepare("INSERT INTO " + database + "." + tableName + " " + tableValues)
@@ -118,7 +122,7 @@ func (s *HANAPublisher) Publish(contentType string, content []byte, config map[s
 		key = sliceToString(m.Namespace())
 		value, err = interfaceToString(m.Data())
 		if err == nil {
-			_, err := insert.Exec(m.Timestamp(), m.Source(), key, value)
+			_, err := insert.Exec(m.Timestamp().String(), m.Source(), key, value)
 			if err != nil {
 				panic(err)
 				logger.Printf("Error: %v", err)
